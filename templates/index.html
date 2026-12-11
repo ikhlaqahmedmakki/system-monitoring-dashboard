@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Monitoring Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>System Monitoring Dashboard</h1>
+        
+        <div class="cards">
+            <div class="card">
+                <h3>CPU Usage</h3>
+                <p id="cpu-val">0%</p>
+            </div>
+            <div class="card">
+                <h3>Memory Usage</h3>
+                <p id="mem-val">0%</p>
+            </div>
+            <div class="card">
+                <h3>Disk Usage</h3>
+                <p id="disk-val">0%</p>
+            </div>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="metricsChart"></canvas>
+        </div>
+
+        <div class="table-container">
+            <h3>Recent Metrics</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Timestamp</th>
+                        <th>CPU (%)</th>
+                        <th>Memory (%)</th>
+                        <th>Disk (%)</th>
+                    </tr>
+                </thead>
+                <tbody id="metrics-table-body">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('metricsChart').getContext('2d');
+        const metricsChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'CPU Usage (%)',
+                        data: [],
+                        borderColor: 'rgb(255, 99, 132)',
+                        tension: 0.1
+                    },
+                    {
+                        label: 'Memory Usage (%)',
+                        data: [],
+                        borderColor: 'rgb(54, 162, 235)',
+                        tension: 0.1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100
+                    }
+                }
+            }
+        });
+
+        async function fetchData() {
+            try {
+                const response = await fetch('/api/metrics');
+                const data = await response.json();
+                if (data.length > 0) {
+                    const latest = data[data.length - 1];
+                    document.getElementById('cpu-val').innerText = latest.cpu_usage + '%';
+                    document.getElementById('mem-val').innerText = latest.memory_usage + '%';
+                    document.getElementById('disk-val').innerText = latest.disk_usage + '%';
+
+                    const labels = data.map(item => item.timestamp);
+                    const cpuData = data.map(item => item.cpu_usage);
+                    const memData = data.map(item => item.memory_usage);
+
+                    metricsChart.data.labels = labels;
+                    metricsChart.data.datasets[0].data = cpuData;
+                    metricsChart.data.datasets[1].data = memData;
+                    metricsChart.update();
+
+                    const tbody = document.getElementById('metrics-table-body');
+                    tbody.innerHTML = '';
+                    // Show last 10 in reverse chronological order
+                    const recent = [...data].reverse().slice(0, 10);
+                    recent.forEach(row => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `<td>${row.id}</td><td>${row.timestamp}</td><td>${row.cpu_usage}</td><td>${row.memory_usage}</td><td>${row.disk_usage}</td>`;
+                        tbody.appendChild(tr);
+                    });
+                }
+            } catch (err) {
+                console.error('Error fetching metrics:', err);
+            }
+        }
+
+        fetchData();
+        setInterval(fetchData, 5000);
+    </script>
+</body>
+</html>
